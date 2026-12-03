@@ -663,6 +663,12 @@ CREATE TABLE csv_import_errors (
 
 ---
 
+## Trang chủ web
+
+- Route `/` mở landing page từ thiết kế nguồn; các route `/workshops`, `/schedule` và `/sign-in` giữ nguyên.
+- Thẻ đầu trang lấy workshop sắp tới qua `GET /workshops` (`status=published`, `startFrom`, `pageSize=1`). Khi API lỗi, hiển thị thẻ minh họa không có liên kết tới chi tiết.
+- Phần Student feedback giữ bố cục và nút tạm dừng của bản nguồn. Khi chưa có đánh giá thật, phần này hiển thị các thẻ giới thiệu tính năng.
+
 ## Thiết kế kiểm soát truy cập
 
 ### Mô hình RBAC (Role-Based Access Control)

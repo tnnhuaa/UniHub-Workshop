@@ -6,6 +6,7 @@ import AdminScheduleEntry from './pages/AdminScheduleEntry.tsx';
 import SignIn from './pages/SignIn.tsx';
 import SignUp from './pages/SignUp.tsx';
 import WorkshopCheckout from './pages/WorkshopCheckout.tsx';
+import LandingPage from './pages/LandingPage.tsx';
 import WorkshopList from './pages/WorkshopList.tsx';
 import WorkshopDetail from './pages/WorkshopDetail.tsx';
 import WorkshopSchedule from './pages/WorkshopSchedule.tsx';
@@ -15,7 +16,7 @@ import NotificationsPage from './pages/NotificationsPage.tsx';
 const App = () => {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/workshops" replace />} />
+      <Route path="/" element={<LandingPage />} />
       <Route path="/admin/dashboard" element={<AdminDashboard />} />
       <Route path="/admin/csv-sync" element={<AdminCsvSync />} />
       <Route path="/admin/schedule" element={<AdminScheduleEntry />} />
