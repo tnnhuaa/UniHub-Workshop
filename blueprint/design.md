@@ -665,9 +665,10 @@ CREATE TABLE csv_import_errors (
 
 ## Trang chủ web
 
-- Route `/` mở landing page từ thiết kế nguồn; các route `/workshops`, `/schedule` và `/sign-in` giữ nguyên.
-- Thẻ đầu trang lấy workshop sắp tới qua `GET /workshops` (`status=published`, `startFrom`, `pageSize=1`). Khi API lỗi, hiển thị thẻ minh họa không có liên kết tới chi tiết.
-- Phần Student feedback giữ bố cục và nút tạm dừng của bản nguồn. Khi chưa có đánh giá thật, phần này hiển thị các thẻ giới thiệu tính năng.
+- Route `/` dùng bố cục từ bản landing UniHub: lịch, thẻ workshop sắp tới, hướng dẫn đăng ký và vé QR mẫu. Trang dùng font Sora và tông xanh sẵn có.
+- Thẻ lấy workshop đã xuất bản gần nhất chưa bắt đầu qua `GET /workshops` (`status=published`, `startFrom`, `pageSize=1`). Khi API lỗi, hiển thị thẻ «Sample workshop» không có liên kết tới chi tiết.
+- Product preview dùng ba cột trên màn hình rộng, hai cột trên tablet và một cột trên màn hình hẹp. Chỉ dùng hiệu ứng cuộn toàn màn hình khi có chuột/trackpad và không bật giảm chuyển động; rê chuột lên cụm hoặc nhấn Space khi cụm có tiêu điểm để tạm dừng.
+- Chạy `pnpm -C apps/web dev`, mở `http://localhost:5173/`, rồi kiểm tra các liên kết và hiển thị trên màn hình hẹp. API phải đang chạy và có workshop sắp tới để kiểm tra thẻ dữ liệu thật.
 
 ## Thiết kế kiểm soát truy cập
 

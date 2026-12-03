@@ -1,114 +1,119 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  CalendarDays,
-  MapPin,
   ArrowRight,
+  CalendarDays,
+  Clock,
+  MapPin,
   QrCode,
   Ticket,
-  Clock,
-  Play,
-  Pause,
-  ChevronDown,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { fetchWorkshops, type WorkshopApiDto } from '../lib/unihubApi.ts';
 import './landing-page.css';
 
 type LoadState =
-  | { status: 'loading' }
-  | { status: 'success'; workshop: WorkshopApiDto | null }
-  | { status: 'error' };
+  | { status: 'loading' | 'error' | 'empty' }
+  | { status: 'ready'; workshop: WorkshopApiDto };
 
-/** Demo review pool — empty by default. Replace with approved real feedback. */
-const REAL_REVIEWS: { quote: string; name: string }[] = [];
-
-const shortDate = new Intl.DateTimeFormat('en-US', {
+const dateLabel = new Intl.DateTimeFormat('en-US', {
   weekday: 'short',
   month: 'short',
   day: 'numeric',
-});
-const shortTime = new Intl.DateTimeFormat('en-US', {
-  hour: 'numeric',
-  minute: '2-digit',
 });
 const priceLabel = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
   currency: 'VND',
 });
 
-/** Preview tiles shown when no real reviews exist yet. */
-const PREVIEW_TILES = [
-  {
-    label: 'Product preview',
-    title: 'Workshop schedule',
-    desc: 'See sessions by date, room, and category.',
-  },
-  {
-    label: 'Product preview',
-    title: 'Registration ticket',
-    desc: 'Confirm your spot in one tap from the listing.',
-  },
-  {
-    label: 'Product preview',
-    title: 'QR check-in',
-    desc: 'Show your code at the door — no app install needed.',
-  },
-];
-
-export default function LandingPage() {
+const LandingPage = () => {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
   useEffect(() => {
+    const previousTitle = document.title;
+    document.title = 'UniHub Workshop | Campus workshops';
+    return () => {
+      document.title = previousTitle;
+    };
+  }, []);
+
+  useEffect(() => {
     let current = true;
-    void fetchWorkshops({
-      status: 'published',
-      startFrom: new Date().toISOString(),
-      pageSize: 1,
-    })
-      .then((result) => {
-        if (current) {
-          setState(
-            result.ok && Array.isArray(result.data)
-              ? { status: 'success', workshop: result.data[0] ?? null }
-              : { status: 'error' },
-          );
+    const load = async () => {
+      try {
+        const result = await fetchWorkshops({
+          status: 'published',
+          startFrom: new Date().toISOString(),
+          pageSize: 1,
+        });
+        if (!current) return;
+        if (!result.ok || !Array.isArray(result.data)) {
+          setState({ status: 'error' });
+          return;
         }
-      })
-      .catch(() => {
+        const [workshop] = result.data;
+        setState(
+          workshop ? { status: 'ready', workshop } : { status: 'empty' },
+        );
+      } catch {
         if (current) setState({ status: 'error' });
-      });
+      }
+    };
+    void load();
     return () => {
       current = false;
     };
   }, []);
 
   return (
-    <div className="unihub-landing">
-      <a href="#main" className="uh-skip">
+    <div className="unihub-landing" id="landing-top">
+      <a href="#landing-main" className="uh-skip">
         Skip to content
       </a>
       <SiteHeader />
-      <main id="main" tabIndex={-1}>
-        <HeroSection loadState={state} />
+      <main id="landing-main" tabIndex={-1}>
+        <section
+          className="uh-section uh-section--paper uh-hero"
+          aria-labelledby="hero-title"
+        >
+          <div className="uh-section__inner uh-hero__grid">
+            <div className="uh-hero__copy">
+              <h1 id="hero-title" className="uh-hero__title">
+                Find your next campus workshop.
+              </h1>
+              <p className="uh-hero__lede">
+                Find upcoming sessions, check the schedule, register for a spot,
+                and check in with a QR code.
+              </p>
+              <div className="uh-hero__cta-row">
+                <Link to="/workshops" className="uh-btn">
+                  Browse workshops <ArrowRight size={18} aria-hidden="true" />
+                </Link>
+                <a href="#how-it-works" className="uh-hero__secondary">
+                  How it works
+                </a>
+              </div>
+            </div>
+            <HeroCollage state={state} />
+          </div>
+        </section>
         <HowItWorksSection />
-        <FeedbackSection />
+        <ProductPreview />
         <ClosingSection />
       </main>
-      <SiteFooter />
     </div>
   );
-}
+};
 
-/* -------------------------------------------------------------------------- */
+export default LandingPage;
 
 function SiteHeader() {
   return (
     <header className="uh-header">
       <div className="uh-header__inner">
-        <Link to="/" className="uh-wordmark">
+        <a href="#landing-top" className="uh-wordmark">
           <span className="uh-wordmark__dot" aria-hidden="true" />
           UniHub
-        </Link>
+        </a>
         <nav className="uh-nav" aria-label="Primary">
           <Link to="/workshops" className="uh-nav__link">
             Workshops
@@ -125,110 +130,61 @@ function SiteHeader() {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Hero                                                                       */
-
-function HeroSection({ loadState }: { loadState: LoadState }) {
-  return (
-    <section
-      className="uh-section uh-section--paper"
-      aria-labelledby="hero-title"
-    >
-      <div className="uh-section__inner uh-hero__grid">
-        <div className="uh-hero__copy">
-          <h1 id="hero-title" className="uh-hero__title">
-            Find your next campus workshop.
-          </h1>
-          <p className="uh-hero__lede">
-            UniHub brings every upcoming workshop into one place — discover
-            sessions, check the schedule, register for a spot, and check in with
-            a QR code.
-          </p>
-          <div className="uh-hero__cta-row">
-            <Link to="/workshops" className="uh-btn">
-              Browse workshops
-              <ArrowRight size={18} aria-hidden="true" />
-            </Link>
-            <a href="#how-it-works" className="uh-hero__secondary">
-              How it works
-            </a>
-          </div>
-        </div>
-
-        <HeroCollage loadState={loadState} />
-      </div>
-    </section>
-  );
-}
-
-function HeroCollage({ loadState }: { loadState: LoadState }) {
-  const stripDays = useMemo(() => buildCalendarStrip(), []);
-  const heroCard = loadState.status === 'success' ? loadState.workshop : null;
+function HeroCollage({ state }: { state: LoadState }) {
+  const [days] = useState(buildCalendarStrip);
+  const workshop = state.status === 'ready' ? state.workshop : null;
   return (
     <div className="uh-collage">
-      {/* Calendar strip */}
       <div className="uh-collage__strip" aria-hidden="true">
-        {stripDays.map((d) => (
+        {days.map((day) => (
           <div
-            key={d.key}
-            className={`uh-collage__strip-day${d.today ? ' is-today' : ''}`}
+            key={day.key}
+            className={`uh-collage__strip-day${day.today ? ' is-today' : ''}`}
           >
-            <span className="uh-collage__strip-dow">{d.dow}</span>
-            <span className="uh-collage__strip-num">{d.num}</span>
+            <span className="uh-collage__strip-dow">{day.dow}</span>
+            <span className="uh-collage__strip-num">{day.num}</span>
           </div>
         ))}
       </div>
-
-      {/* Prominent card from API or fallback */}
-      {loadState.status === 'loading' && (
-        <div className="uh-collage__card uh-skeleton uh-skeleton-card" />
-      )}
-      {heroCard && (
-        <div className="uh-collage__card">
-          <LandingWorkshopCard workshop={heroCard} />
-        </div>
-      )}
-      {loadState.status === 'success' && !heroCard && (
-        <div className="uh-collage__card uh-card" role="status">
-          No upcoming workshops are published yet.
-        </div>
-      )}
-      {loadState.status === 'error' && (
-        <div className="uh-collage__card uh-card">
-          <span className="uh-card__category">Illustrative</span>
-          <h2 className="uh-card__title">
-            Design Sprints for Student Projects
-          </h2>
-          <div className="uh-card__meta">
-            <span className="uh-card__meta-item">
-              <CalendarDays size={15} aria-hidden="true" /> This week
-            </span>
-            <span className="uh-card__meta-item">
-              <MapPin size={15} aria-hidden="true" /> Room 204
-            </span>
+      <div className="uh-collage__card">
+        {workshop ? (
+          <LandingWorkshopCard workshop={workshop} />
+        ) : state.status === 'error' ? (
+          <article className="uh-card">
+            <span className="uh-card__category">Sample workshop</span>
+            <h2 className="uh-card__title">
+              Design Sprints for Student Projects
+            </h2>
+            <div className="uh-card__meta">
+              <span className="uh-card__meta-item">
+                <MapPin size={15} aria-hidden="true" /> Room 204, Innovation Hub
+              </span>
+            </div>
+          </article>
+        ) : (
+          <div
+            className={`uh-status${state.status === 'loading' ? ' uh-skeleton' : ''}`}
+          >
+            <p role="status">
+              {state.status === 'loading'
+                ? 'Loading upcoming workshops…'
+                : 'No upcoming workshops are published yet.'}
+            </p>
           </div>
-          <div className="uh-card__foot">
-            <span className="uh-card__price">Free</span>
-            <span className="uh-card__avail">7 spots left</span>
-          </div>
-        </div>
-      )}
-
-      {/* Room label */}
-      {heroCard?.room && (
+        )}
+      </div>
+      {workshop?.room && (
         <div className="uh-collage__room" aria-hidden="true">
-          <MapPin size={14} aria-hidden="true" />
-          {heroCard.room}
+          <MapPin size={14} />
+          {workshop.room}
         </div>
       )}
-
-      {/* Check-in ticket motif */}
       <div className="uh-collage__ticket" aria-hidden="true">
-        <div className="uh-collage__ticket-qr" />
+        <QrCode className="uh-collage__ticket-qr" aria-hidden="true" />
         <div className="uh-collage__ticket-text">
           <span className="uh-collage__ticket-label">Check-in</span>
           <span className="uh-collage__ticket-title">
-            {heroCard ? heroCard.title : 'Show your QR at the door'}
+            {workshop?.title ?? 'Show your QR at the door'}
           </span>
         </div>
       </div>
@@ -243,19 +199,20 @@ function LandingWorkshopCard({ workshop }: { workshop: WorkshopApiDto }) {
   const full = workshop.isSoldOut || remaining === 0;
   const price = Number(workshop.price);
   return (
-    <Link to={`/workshops/${workshop.id}`} className="uh-card uh-card--landing">
+    <Link to={`/workshops/${workshop.id}`} className="uh-card">
       <span className="uh-card__category">Upcoming workshop</span>
       <h2 className="uh-card__title">{workshop.title}</h2>
       <div className="uh-card__meta">
         <span className="uh-card__meta-item">
           <CalendarDays size={15} aria-hidden="true" />
           <time dateTime={workshop.startTime}>
-            {shortDate.format(new Date(workshop.startTime))}
+            {dateLabel.format(Date.parse(workshop.startTime))}
           </time>
         </span>
         {workshop.room && (
           <span className="uh-card__meta-item">
-            <MapPin size={15} aria-hidden="true" /> {workshop.room}
+            <MapPin size={15} aria-hidden="true" />
+            {workshop.room}
           </span>
         )}
       </div>
@@ -289,25 +246,22 @@ function buildCalendarStrip() {
   });
 }
 
-/* -------------------------------------------------------------------------- */
-/* How it works                                                               */
-
 const HOWTO_STEPS = [
   {
     title: 'Find a workshop',
-    desc: 'Browse by category, date, or room. Every listing shows the real price and how many spots remain.',
+    desc: 'Browse upcoming sessions and see the price and available spots.',
   },
   {
     title: 'Check the schedule',
-    desc: 'See the date, time, and room before you commit. Add sessions to your personal schedule.',
+    desc: 'See the date, time, and room before you register.',
   },
   {
     title: 'Register for a spot',
-    desc: 'One tap secures your place. Free workshops register instantly; paid sessions use a simple checkout.',
+    desc: 'Register for free sessions or complete checkout for paid ones.',
   },
   {
     title: 'Show your QR code',
-    desc: 'Your registration generates a QR ticket. Show it at the door to check in — no extra app to install.',
+    desc: 'Your registration generates a QR ticket. Show it at the door to check in.',
   },
 ];
 
@@ -366,7 +320,7 @@ function HowItWorksSection() {
           aria-hidden="true"
         >
           <span className="uh-frag uh-frag--cal">
-            <CalendarDays size={14} /> Mar 8 — Sat
+            <CalendarDays size={14} /> Sat, Mar 8
           </span>
           <span className="uh-frag uh-frag--pin">
             <MapPin size={14} /> Room 204, Innovation Hub
@@ -375,7 +329,7 @@ function HowItWorksSection() {
             <Ticket size={14} /> Registered
           </span>
           <span className="uh-frag uh-frag--qr">
-            <QrCode size={14} /> Check-in ready
+            <QrCode size={14} aria-hidden="true" /> Check-in ready
           </span>
         </div>
 
@@ -415,26 +369,18 @@ function HowToStep({
 }
 
 function TicketCenterpiece() {
-  const start = new Date();
-  start.setDate(start.getDate() + 3);
-  start.setHours(14, 0, 0, 0);
-  const end = new Date(start);
-  end.setHours(17);
   return (
     <div className="uh-ticket">
       <div className="uh-ticket__head">
         <div>
-          <span className="uh-ticket__label">Registration ticket</span>
+          <span className="uh-ticket__label">Sample registration ticket</span>
         </div>
         <Clock size={18} aria-hidden="true" />
       </div>
       <p className="uh-ticket__name">Design Sprints for Student Projects</p>
-      <p className="uh-ticket__meta">
-        {shortDate.format(start)} · {shortTime.format(start)} -{' '}
-        {shortTime.format(end)}
-      </p>
+      <p className="uh-ticket__meta">Sat, Mar 8 · 2:00 PM to 5:00 PM</p>
       <div className="uh-ticket__body">
-        <div className="uh-ticket__qr" />
+        <QrCode className="uh-ticket__qr" aria-hidden="true" />
         <div className="uh-ticket__info">
           <span className="uh-ticket__info-label">Room</span>
           <span className="uh-ticket__info-value">
@@ -453,212 +399,97 @@ function TicketCenterpiece() {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Feedback                                                                   */
+const previewTiles = [
+  ['Workshop schedule', 'See when and where each session takes place.'],
+  ['Registration ticket', 'Find your confirmed registration in My Schedule.'],
+  ['QR check-in', 'Show your ticket at the door.'],
+];
 
-function FeedbackSection() {
+function ProductPreview() {
+  const rails = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [canAnimate, setCanAnimate] = useState(false);
+
+  useEffect(() => {
+    if (!rails.current || typeof IntersectionObserver === 'undefined') return;
+    const motion = window.matchMedia(
+      '(min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
+    );
+    const syncMotion = () => setCanAnimate(motion.matches);
+    syncMotion();
+    motion.addEventListener('change', syncMotion);
+    const observer = new IntersectionObserver(([entry]) => {
+      setInView(entry.isIntersecting);
+    });
+    observer.observe(rails.current);
+    return () => {
+      motion.removeEventListener('change', syncMotion);
+      observer.disconnect();
+    };
+  }, []);
+
   return (
     <section
       className="uh-section uh-section--green"
-      aria-labelledby="feedback-title"
+      aria-label="Product preview"
     >
-      <div className="uh-section__inner">
-        <div className="uh-feedback__grid">
-          <div className="uh-feedback__static">
-            <p className="uh-eyebrow">Student feedback</p>
-            <h2 id="feedback-title" className="uh-section__title">
-              What students say after a session
-            </h2>
-            <p className="uh-section__lede">
-              Real quotes from students who registered and checked in through
-              UniHub.
-            </p>
-
-            {REAL_REVIEWS.length > 0 ? (
-              <div className="uh-feedback__featured">
-                <p className="uh-feedback__quote">
-                  &ldquo;{REAL_REVIEWS[0].quote}&rdquo;
-                </p>
-                <p className="uh-feedback__author">{REAL_REVIEWS[0].name}</p>
-              </div>
-            ) : (
-              <div className="uh-feedback__featured">
-                <p className="uh-feedback__quote">No reviews published yet.</p>
-                <p className="uh-feedback__author">
-                  Feedback appears here after students check in.
-                </p>
-              </div>
-            )}
-
-            <FeedbackControls
-              paused={paused}
-              togglePause={() => setPaused((value) => !value)}
-            />
+      <div
+        className={`uh-rails${canAnimate && inView && !paused ? ' is-playing' : ''}`}
+        ref={rails}
+        role="group"
+        aria-label="Product preview cards"
+        aria-description={
+          canAnimate
+            ? 'Press Space to pause or resume scrolling cards.'
+            : undefined
+        }
+        tabIndex={canAnimate ? 0 : undefined}
+        onKeyDown={(event) => {
+          if (!canAnimate || event.key !== ' ') return;
+          event.preventDefault();
+          if (!event.repeat) setPaused((value) => !value);
+        }}
+      >
+        {previewTiles.map(([columnTitle], column) => (
+          <div
+            className="uh-rail"
+            key={columnTitle}
+            aria-hidden={column > 0 || undefined}
+          >
+            <div className="uh-rail__track">
+              {[false, true].map((copy) => (
+                <div
+                  className="uh-rail__group"
+                  key={String(copy)}
+                  aria-hidden={copy || undefined}
+                >
+                  {[...previewTiles, ...previewTiles].map((_, index) => {
+                    const [title, desc] =
+                      previewTiles[(index + column) % previewTiles.length];
+                    return (
+                      <div
+                        className="uh-review-card"
+                        key={index}
+                        aria-hidden={index >= previewTiles.length || undefined}
+                      >
+                        <span className="uh-preview-tile__label">
+                          Product preview
+                        </span>
+                        <p className="uh-preview-tile__title">{title}</p>
+                        <p className="uh-preview-tile__desc">{desc}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
-
-          <FeedbackRails paused={paused} />
-        </div>
+        ))}
       </div>
     </section>
   );
 }
-
-function FeedbackControls({
-  paused,
-  togglePause,
-}: {
-  paused: boolean;
-  togglePause: () => void;
-}) {
-  const [showAll, setShowAll] = useState(false);
-
-  return (
-    <div className="uh-feedback__controls">
-      <button
-        type="button"
-        className="uh-disclosure__btn uh-feedback__pause"
-        onClick={togglePause}
-        aria-pressed={paused}
-      >
-        {paused ? (
-          <>
-            <Play size={15} aria-hidden="true" /> Resume motion
-          </>
-        ) : (
-          <>
-            <Pause size={15} aria-hidden="true" /> Pause motion
-          </>
-        )}
-      </button>
-
-      {REAL_REVIEWS.length > 0 && (
-        <div className="uh-disclosure">
-          <button
-            type="button"
-            className="uh-disclosure__btn"
-            aria-expanded={showAll}
-            onClick={() => setShowAll((s) => !s)}
-          >
-            Read all feedback
-            <ChevronDown
-              size={15}
-              aria-hidden="true"
-              style={{
-                transform: showAll ? 'rotate(180deg)' : 'none',
-                transition: 'transform 160ms',
-              }}
-            />
-          </button>
-          {showAll && (
-            <ul className="uh-feedback-list">
-              {REAL_REVIEWS.map((r, i) => (
-                <li key={i}>
-                  &ldquo;{r.quote}&rdquo;
-                  <span>{r.name}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function FeedbackRails({ paused }: { paused: boolean }) {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [hovered, setHovered] = useState(false);
-  const [visible, setVisible] = useState(true);
-
-  // Pause when offscreen.
-  useEffect(() => {
-    const el = trackRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(
-      ([entry]) => setVisible(entry.isIntersecting),
-      { threshold: 0.1 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  const isPaused = paused || hovered || !visible;
-
-  const railItems = REAL_REVIEWS.length > 0 ? REAL_REVIEWS : [];
-
-  // Preview tiles when no reviews.
-  const tiles = REAL_REVIEWS.length === 0 ? PREVIEW_TILES : [];
-
-  if (railItems.length === 0 && tiles.length === 0) {
-    return null;
-  }
-
-  // Build duplicated groups for seamless loop.
-  const group = tiles.length > 0 ? tiles : railItems;
-  const doubled = [...group, ...group];
-
-  return (
-    <div
-      ref={trackRef}
-      className={`uh-rails${isPaused ? ' is-paused' : ''}`}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-    >
-      <div className="uh-rail uh-rail--up">
-        <div className="uh-rail__track">
-          {doubled.map((item, i) => (
-            <div key={i} className="uh-review-card">
-              <div className="uh-review-card__bob">
-                {'title' in item ? (
-                  <>
-                    <span className="uh-preview-tile__label">{item.label}</span>
-                    <span className="uh-preview-tile__title">{item.title}</span>
-                    <span className="uh-preview-tile__desc">{item.desc}</span>
-                  </>
-                ) : (
-                  <>
-                    <p className="uh-review-card__text">
-                      &ldquo;{item.quote}&rdquo;
-                    </p>
-                    <p className="uh-review-card__author">{item.name}</p>
-                  </>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="uh-rail uh-rail--down">
-        <div className="uh-rail__track">
-          {doubled.map((item, i) => (
-            <div key={i} className="uh-review-card">
-              <div className="uh-review-card__bob">
-                {'title' in item ? (
-                  <>
-                    <span className="uh-preview-tile__label">{item.label}</span>
-                    <span className="uh-preview-tile__title">{item.title}</span>
-                    <span className="uh-preview-tile__desc">{item.desc}</span>
-                  </>
-                ) : (
-                  <>
-                    <p className="uh-review-card__text">
-                      &ldquo;{item.quote}&rdquo;
-                    </p>
-                    <p className="uh-review-card__author">{item.name}</p>
-                  </>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Closing CTA                                                                */
 
 function ClosingSection() {
   return (
@@ -668,13 +499,12 @@ function ClosingSection() {
     >
       <div className="uh-section__inner uh-closing__grid">
         <div>
-          <p className="uh-eyebrow">Get started</p>
           <h2 id="closing-title" className="uh-closing__title">
             Find a workshop worth making time for.
           </h2>
           <p className="uh-closing__lede">
-            Browse what&rsquo;s coming up on campus this week and lock in your
-            spot in minutes.
+            See what&rsquo;s coming up on campus and register for a session that
+            fits.
           </p>
           <Link to="/workshops" className="uh-btn">
             Browse workshops
@@ -683,7 +513,7 @@ function ClosingSection() {
         </div>
         <div className="uh-closing__art" aria-hidden="true">
           <div className="uh-closing__ticket">
-            <div className="uh-closing__ticket-qr" />
+            <QrCode className="uh-closing__ticket-qr" aria-hidden="true" />
             <span className="uh-closing__ticket-label">Check-in ticket</span>
             <span className="uh-closing__ticket-title">
               Show your QR at the door
@@ -692,35 +522,5 @@ function ClosingSection() {
         </div>
       </div>
     </section>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Footer                                                                     */
-
-function SiteFooter() {
-  return (
-    <footer className="uh-footer">
-      <div className="uh-footer__inner">
-        <Link to="/" className="uh-wordmark">
-          <span className="uh-wordmark__dot" aria-hidden="true" />
-          UniHub
-        </Link>
-        <nav className="uh-footer__links" aria-label="Footer">
-          <Link to="/workshops" className="uh-footer__link">
-            Workshops
-          </Link>
-          <Link to="/schedule" className="uh-footer__link">
-            My Schedule
-          </Link>
-          <Link to="/sign-in" className="uh-footer__link">
-            Sign in
-          </Link>
-        </nav>
-        <p className="uh-footer__copy">
-          &copy; {new Date().getFullYear()} UniHub. Campus in motion.
-        </p>
-      </div>
-    </footer>
   );
 }
